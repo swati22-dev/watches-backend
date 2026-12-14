@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watches backend API review</title>
+<meta name="claude:search" content="A Phase 3 API design review for a watch configurator catalogue backend: a drawn customer journey showing which call each page makes, tables of storefront and admin endpoints, request and response examples, error codes and design trade-offs. A black-white-red technical reference in the style of an API specification.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an API specification for an approval decision, calm and exact.
+   IDEA the third sheet of the same set: the customer's path drawn as a route with the call made at each station.
+   PICTURE a horizontal route PLP → PDP → each pick → complete build → quote, each station naming its request.
+   COLOUR white, black, signal red #e4002b for the storefront route; night #0e0e0e with #ff4d64.
+   TYPE Archivo wide for headings and text, JetBrains Mono for paths and JSON.
+   LAYOUT thick top rule, finding as title with counts; route drawing; endpoints; examples; errors; choices. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#5f5f5f,#a3a3a3);--rule:light-dark(#d9d9d9,#2c2c2c);--soft:light-dark(#f4f4f4,#181818);--red:light-dark(#e4002b,#ff4d64)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1400px;margin:0 auto}
+h1,h2,h3{font-stretch:112%;font-weight:800;line-height:1.05;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(30px,4.2vw,48px)}
+h2{font-size:26px;margin-bottom:6px}
+h3{font-size:17px;margin:28px 0 8px}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}
+code{overflow-wrap:anywhere}
+.sub{color:var(--mut);margin:0 0 18px;max-width:75ch}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+header{border-top:8px solid var(--ink)}
+.hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:end}
+.lede{max-width:72ch;margin:14px 0 0;color:var(--mut)}
+.status{display:inline-block;margin-bottom:14px;font-size:13px;font-weight:700;border:1.5px solid var(--red);color:var(--red);padding:2px 10px}
+.stats{display:grid;grid-template-columns:repeat(3,auto);gap:14px 28px}
+.stat b{display:block;font-size:40px;font-stretch:112%;font-weight:800;line-height:1;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mut)}
+.scroll{display:flex;gap:6px;overflow-x:auto;padding:12px max(5vw,16px);border-block:1.5px solid var(--ink);background:var(--bg)}
+.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;padding:8px 12px;border:1.5px solid transparent}
+.scroll a:hover{border-color:var(--ink)}
+@media(min-width:900px){.scroll{position:sticky;top:0;z-index:5}}
+@media(max-width:760px){.hd{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat b{font-size:30px}}
+section{border-top:2px solid var(--ink)}
+.route{overflow-x:auto;border:1.5px solid var(--ink)}
+.route svg{display:block;min-width:1100px;width:100%;height:auto}
+.route text{font-family:"JetBrains Mono",ui-monospace,monospace;fill:var(--ink)}
+.route .t{font:800 15px Archivo,sans-serif;font-stretch:112%}
+.route .m{fill:var(--red);font-weight:700;font-size:12.5px}
+.route .p{font-size:12.5px}
+.route .n{font-size:12px;fill:var(--mut)}
+.route .ln{stroke:var(--red);stroke-width:6;fill:none}
+.route .lp{stroke:var(--ink);stroke-width:1.5;fill:none;stroke-dasharray:5 4}
+.route .st{fill:var(--bg);stroke:var(--ink);stroke-width:3}
+.route .stx{fill:var(--red);stroke:var(--red)}
+.route .box{fill:var(--soft);stroke:var(--ink);stroke-width:1.5}
+.cap{font-size:14px;color:var(--mut);margin-top:12px;max-width:85ch}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600;border-bottom:1.5px solid var(--ink)}
+td.m{font:700 12.5px "JetBrains Mono",monospace;white-space:nowrap}
+.GET{color:var(--ink)}.POST,.PATCH,.PUT,.DELETE{color:var(--red)}
+td.c{white-space:nowrap;font-variant-numeric:tabular-nums}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px 36px}
+.conv dt{font-weight:700;margin-top:12px}
+.conv dd{margin:2px 0 0;color:var(--mut)}
+.tabs{display:flex;flex-wrap:wrap;border-bottom:1.5px solid var(--ink)}
+.tabs button,.copy{font:600 14px Archivo,sans-serif;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button{border-bottom:0;margin-right:-1.5px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.code{position:relative}
+.code pre{margin:0;background:var(--soft);padding:18px;max-height:560px;overflow:auto;line-height:1.5}
+.copy{position:absolute;top:10px;right:10px;min-height:36px;padding:0 12px}
+.rules{padding-left:1.2em;max-width:90ch}
+.rules li{margin-bottom:8px}
+.proof{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:8px}
+.proof div{border:1.5px solid var(--ink);padding:12px 14px}
+.proof b{display:block;font-size:28px;font-stretch:112%;font-weight:800;line-height:1.1}
+.proof span{font-size:13px;color:var(--mut)}
+footer{border-top:1px solid var(--rule);color:var(--mut);font-size:13px}
+footer a{color:inherit}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font:12px Archivo,sans-serif}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="hd">
+    <div>
+      <span class="status">Phase 3 · for approval · 14 Dec 2026</span>
+      <h1>Seven storefront calls cover the whole customer path, from listing to priced build</h1>
+      <p class="lede">The listing page needs three reads; the product page needs one to open and one per pick, which also returns the build once every step is chosen. A quote call prices the build with its engraving. Twenty-seven admin endpoints manage parts, products and builds, with the integrity rules the database can't express checked in the service.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>7</b><span>storefront</span></div>
+      <div class="stat"><b>27</b><span>admin</span></div>
+      <div class="stat"><b>14</b><span>error codes</span></div>
+      <div class="stat"><b>1</b><span>call per pick</span></div>
+      <div class="stat"><b>0</b><span>ids in public URLs</span></div>
+      <div class="stat"><b>21–38 ms</b><span>combined filters</span></div>
+    </div>
+  </div>
+</header>
+<nav class="scroll" aria-label="Sections"><a href="#route">Customer path</a><a href="#conv">Conventions</a><a href="#store">Storefront</a><a href="#admin">Admin</a><a href="#ex">Examples</a><a href="#err">Errors</a><a href="#choices">Choices</a><a href="#proof">Tested queries + amendment</a></nav>
+
+<section class="band" id="route" aria-labelledby="rtH">
+  <h2 id="rtH">The customer path and the call at each step</h2>
+  <p class="sub">The red line is what a shopper does; each station names the request the frontend makes there.</p>
+  <figure style="margin:0">
+    <div class="route">
+      <svg viewBox="0 0 1240 330" role="img" aria-label="Customer path: listing page calls GET products, filters and featured variants; opening a product calls GET products by slug; each pick calls GET configurator; a complete selection returns the variant; the quote call prices it with engraving; a shared SKU link calls GET variants by sku.">
+        <path class="ln" d="M70 120 H1170"/>
+        <path class="lp" d="M870 222 V250"/>
+        <g id="stations"></g>
+        <rect class="box" x="710" y="250" width="320" height="56"/>
+        <text class="p" x="726" y="273">GET /variants/{sku}</text>
+        <text class="n" x="726" y="293">shared link or reload with a build</text>
+      </svg>
+    </div>
+    <figcaption class="cap">The configurator call is a GET with one query parameter per step, so each of a product's combinations can be cached and shared as a URL. It returns the options still possible for every step and, once all four are picked, the build's SKU, price, renders and lead time.</figcaption>
+  </figure>
+</section>
+
+<section class="band" id="conv" aria-labelledby="cvH">
+  <h2 id="cvH">Conventions every endpoint follows</h2>
+  <p class="sub">The response envelope and error mapping match pim-be, so both backends look the same to a frontend.</p>
+  <dl class="conv grid2" id="conv-list"></dl>
+</section>
+
+<section class="band" id="store" aria-labelledby="stH">
+  <h2 id="stH">Storefront: seven public reads, addressed by slug, SKU and option key</h2>
+  <p class="sub">Only active products and builds are visible; anything else returns 404. Option keys are <code>partCode.valueCode</code>, for example <code>apex-dial.blue-steel</code>.</p>
+  <div class="tw"><table class="stack"><thead><tr><th>Method</th><th>Path</th><th>Page</th><th>Returns</th><th>Errors</th></tr></thead><tbody id="store-rows"></tbody></table></div>
+  <h3>Listing filters</h3>
+  <p class="sub" style="margin:0">Filters are <code>attr[partType.attribute]=v1,v2</code> from an allow-list (<code>dial.colour</code>, <code>case.metal</code>, <code>strap.material</code>). Values in one filter are alternatives; different filters must all hold for <b>one real build</b>. A blue dial with a gold case matches Amatus only because blue gold-index builds on the gold case exist. Filter counts apply every other active filter.</p>
+</section>
+
+<section class="band" id="admin" aria-labelledby="adH">
+  <h2 id="adH">Admin: 27 endpoints, with the rules the database can't check</h2>
+  <p class="sub">Under <code>/api/v1/admin</code>, open in the MVP and grouped for one guard later. Integer ids appear only here.</p>
+  <div class="tw"><table class="stack"><thead><tr><th>Resource</th><th>Method</th><th>Path</th><th>Notes</th></tr></thead><tbody id="admin-rows"></tbody></table></div>
+  <h3>Service rules</h3>
+  <ul class="rules" id="rules"></ul>
+</section>
+
+<section class="band" id="ex" aria-labelledby="exH">
+  <h2 id="exH">Request and response examples</h2>
+  <p class="sub">Values come from the Amatus seed: 90 builds, £1,800 base price. The envelope fields (<code>success</code>, <code>correlationId</code>, <code>timestamp</code>) are left out after the first example.</p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="code"><button class="copy" type="button" id="copy">Copy</button><pre id="json" tabindex="0"></pre></div>
+</section>
+
+<section class="band" id="err" aria-labelledby="erH">
+  <h2 id="erH">Fourteen error codes, each tied to one cause</h2>
+  <p class="sub">Services throw typed errors; a filter maps PostgreSQL errors centrally: 23505 → <code>DUPLICATE_VALUE</code>, 23503 → <code>REFERENCE_NOT_FOUND</code> on write or <code>REFERENCE_IN_USE</code> on delete, 23514 → <code>CONSTRAINT_VIOLATION</code>.</p>
+  <div class="tw"><table class="stack"><thead><tr><th>HTTP</th><th>Code</th><th>When</th></tr></thead><tbody id="err-rows"></tbody></table></div>
+</section>
+
+<section class="band" id="choices" aria-labelledby="chH">
+  <h2 id="chH">Design choices and what they cost</h2>
+  <div class="tw"><table class="stack"><thead><tr><th>Choice</th><th>Instead of</th><th>Why</th></tr></thead><tbody id="ch-rows"></tbody></table></div>
+</section>
+
+<section class="band" id="proof" aria-labelledby="prH">
+  <h2 id="prH">Testing the filters added one derived table to the schema</h2>
+  <p class="sub">Combined filters and filter counts were the only reads Phase 2 had not timed. Through <code>variant_parts</code> the counts took over a second, because they scan all 360,000 rows. Amendment A1 adds <code>product_facet_sets</code>: one row per distinct mix of filter values in a product's active builds, about 13 per product, rebuilt in the same transaction as the from price. It returns the same rows and counts. PGlite (PostgreSQL in WebAssembly), 1,000 products, 80,004 active builds; ranges over two runs.</p>
+  <div class="proof" id="proof-list"></div>
+</section>
+
+<footer class="band">watches-backend · Phase 3 of 6 · Spec: <code>.claude/context/api-design.md</code> · Schema: <a href="https://claude.ai/artifact/CfZ7CSWPaNDRY3F37titZG">Phase 2 review</a> · Screens: <a href="https://claude.ai/artifact/799AGtz3wzg3nxE2HCKLGF">screen flow</a></footer>
+
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const code = s => `<code>${esc(s)}</code>`;
+
+// route stations
+const ST = [
+  [110, "Listing page", [["GET", "/products"], ["GET", "/products/filters"], ["GET", "/featured-variants"]], "cards, filter counts"],
+  [370, "Open a watch", [["GET", "/products/{slug}"]], "steps, options, engraving"],
+  [620, "Each pick", [["GET", "/products/{slug}/"], ["", "configurator?case=…"]], "options still possible"],
+  [870, "Last pick", [["", "same call"], ["", "complete: true"]], "SKU, price, renders"],
+  [1120, "Price it", [["POST", "/products/{slug}/quote"]], "total, lead time"],
+];
+document.getElementById("stations").innerHTML = ST.map(([x, t, calls, note], i) => {
+  const last = i === ST.length - 1;
+  let s = `<circle class="st${last ? " stx" : ""}" cx="${x}" cy="120" r="13"/>`;
+  s += `<text class="t" x="${x}" y="80" text-anchor="middle">${esc(t)}</text>`;
+  calls.forEach(([m, p], j) => {
+    const y = 166 + j * 20;
+    s += `<text x="${x}" y="${y}" text-anchor="middle"><tspan class="m">${esc(m)}${m ? " " : ""}</tspan><tspan class="p">${esc(p)}</tspan></text>`;
+  });
+  s += `<text class="n" x="${x}" y="${166 + calls.length * 20 + 6}" text-anchor="middle">${esc(note)}</text>`;
+  return s;
+}).join("");
+
+const CONV = [
+  ["Base path", "/api/v1 for the storefront, /api/v1/admin for catalogue management."],
+  ["Envelope", "{ success, data, meta?, correlationId, timestamp }; errors { success:false, error:{ code, message, details? }, correlationId, timestamp, path }."],
+  ["Ids", "Integer ids only in admin routes. The storefront uses slug, SKU and option keys, which are stable across environments."],
+  ["Money", "{ amount: \"1800.00\", currency: \"GBP\" }: a decimal string, never a float."],
+  ["Pagination", "page from 1, pageSize 24 by default (max 60 storefront, 100 admin); meta { page, pageSize, total, totalPages }."],
+  ["Caching", "Storefront GETs: public, max-age 60, stale-while-revalidate 300, weak ETag with 304."],
+  ["Concurrency", "Admin PATCH and PUT send the updatedAt they read; a mismatch is 409 CONCURRENT_UPDATE. No new column."],
+  ["Validation", "camelCase JSON; unknown fields rejected; jsonb fields checked against their DTO shapes. OpenAPI at /api/docs, GET /health."],
+];
+document.getElementById("conv-list").innerHTML = CONV.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("");
+
+const STORE = [
+  ["GET", "/api/v1/products", "PLP", "Paged cards: from price, card image, card specs, default SKU. Sort rank, price, newest; price range; attribute filters.", "400"],
+  ["GET", "/api/v1/products/filters", "PLP", "Values per filter with product counts, and the price range.", "400"],
+  ["GET", "/api/v1/featured-variants", "PLP", "Featured builds as cards (AB376, AB465, AB792, AB638).", "400"],
+  ["GET", "/api/v1/products/{slug}", "PDP", "SEO, details, lead times, steps with the options this product's builds use, engraving rules, default build.", "404"],
+  ["GET", "/api/v1/products/{slug}/configurator", "PDP", "Per step: selected and still-possible options; once complete, the build or null.", "404, 422 INVALID_SELECTION"],
+  ["GET", "/api/v1/variants/{sku}", "PDP", "One build with its selection, price, renders, lead time.", "404"],
+  ["POST", "/api/v1/products/{slug}/quote", "PDP", "Price lines, total and lead time for a SKU plus engravings; validates engraving.", "404, 422 ENGRAVING_INVALID"],
+];
+document.getElementById("store-rows").innerHTML = STORE.map(([m, p, pg, r, e]) => `<tr><td class="m ${m}">${m}</td><td>${code(p)}</td><td>${pg}</td><td>${esc(r)}</td><td>${esc(e)}</td></tr>`).join("");
+
+const ADMIN = [
+  ["Part types", "GET", "/part-types", "List"], ["Part types", "POST", "/part-types", "code immutable"], ["Part types", "PATCH", "/part-types/{id}", "name, sortOrder"], ["Part types", "DELETE", "/part-types/{id}", "409 if parts or steps use it"],
+  ["Parts", "GET", "/parts", "?partType &isActive &q &page"], ["Parts", "GET", "/parts/{id}", "with its values"], ["Parts", "POST", "/parts", "code and part type immutable"], ["Parts", "PATCH", "/parts/{id}", ""], ["Parts", "DELETE", "/parts/{id}", "409 if builds use a value"],
+  ["Part values", "POST", "/parts/{id}/values", "attributes validated"], ["Part values", "PATCH", "/parts/{id}/values/{valueId}", "code immutable"], ["Part values", "DELETE", "/parts/{id}/values/{valueId}", "409 with the SKUs that use it"],
+  ["Products", "GET", "/products", "?status &q &page"], ["Products", "GET", "/products/{id}", "with steps"], ["Products", "POST", "/products", "created as draft"], ["Products", "PATCH", "/products/{id}", "basePrice recomputes fromPrice"], ["Products", "PUT", "/products/{id}/steps", "replace set; 409 if builds use a removed step"], ["Products", "POST", "/products/{id}/publish", "preconditions checked"], ["Products", "POST", "/products/{id}/archive", ""], ["Products", "DELETE", "/products/{id}", "draft or archived only"],
+  ["Variants", "GET", "/products/{id}/variants", "?status &featured &page"], ["Variants", "POST", "/products/{id}/variants", "selection for every step"], ["Variants", "POST", "/products/{id}/variants/bulk", "up to 500, all or nothing"], ["Variants", "GET", "/variants/{id}", ""], ["Variants", "PATCH", "/variants/{id}", "new selection rebuilds the key"], ["Variants", "DELETE", "/variants/{id}", "recomputes fromPrice"], ["Variants", "POST", "/products/{id}/variants/recalculate", "repairs fromPrice and variantCount"],
+];
+document.getElementById("admin-rows").innerHTML = ADMIN.map(([r, m, p, n], i) => `<tr><td>${i === 0 || ADMIN[i - 1][0] !== r ? `<b>${esc(r)}</b>` : ""}</td><td class="m ${m}">${m}</td><td>${code(p)}</td><td>${esc(n)}</td></tr>`).join("");
+
+const RULES = [
+  "Codes (part types, parts, values, products) and SKUs are immutable; a part's part type too. Sending one in PATCH is 400.",
+  "A variant's selection names exactly one option for every step of its product (422 INCOMPLETE_VARIANT, INVALID_SELECTION). The service builds combination_key and writes the four variant_parts rows in one transaction.",
+  "Setting isDefault clears the previous default in the same transaction.",
+  "Every variant write, delete or status change, and every basePrice change, recomputes fromPrice and variantCount in the same transaction.",
+  "Adding a step to a product that already has builds is refused (409 STEP_ADD_WITH_VARIANTS): every build would lack that part.",
+  "Publish needs at least one step, one active build, an active default build, a slug, title and base price; otherwise 409 PRODUCT_NOT_PUBLISHABLE lists what is missing.",
+  "Deleting anything in use is 409 REFERENCE_IN_USE with the first 20 users and the total; setting isActive false hides it instead.",
+  "Bulk variant create is all or nothing and reports every failing item by index.",
+];
+document.getElementById("rules").innerHTML = RULES.map(r => `<li>${esc(r)}</li>`).join("");
+
+const env = o => JSON.stringify(o, null, 2);
+const M = a => ({ amount: a, currency: "GBP" });
+const sel = { case: "modus-case.matte-steel", bezel: "fluted-bezel.fluted-steel", dial: "apex-dial.blue-steel", strap: "metal-bar-bracelet.steel-polished-steel-bars" };
+const EX = [
+  ["S1 listing", "GET /api/v1/products?attr[dial.colour]=blue&sort=price_asc&page=1\n\n" + env({ success: true, data: [{ slug: "amatus", code: "amatus", title: "Amatus", fromPrice: M("1800.00"), showFromPrice: true, variantCount: 90, badge: null, cardImage: "/renders/amatus/AMT-MS-CS-BKS-BAR/front.webp", cardSpecs: [{ label: "Dial", value: "Black dial steel single" }, { label: "Strap", value: "Metal bar" }, { label: "Case", value: "Steel matt" }, { label: "Movement", value: null }], defaultSku: "AMT-MS-CS-BKS-BAR" }], meta: { page: 1, pageSize: 24, total: 1, totalPages: 1 }, correlationId: "8f1c2a5e-0b7d-4c1e-9a43-2f6b8d1e7c90", timestamp: "2026-12-14T10:00:00Z" })],
+  ["S2 filters", "GET /api/v1/products/filters?attr[case.metal]=yg-pvd\n\n" + env({ data: { filters: [{ key: "dial.colour", label: "Dial colour", values: [{ value: "black", label: "Black", count: 1 }, { value: "blue", label: "Blue", count: 1 }] }, { key: "case.metal", label: "Case", values: [{ value: "steel", label: "Steel", count: 1 }, { value: "yg-pvd", label: "Yellow gold PVD", count: 1 }] }], price: { min: M("1800.00"), max: M("1800.00") } } })],
+  ["S4 product", "GET /api/v1/products/amatus\n\n" + env({ data: { slug: "amatus", title: "Amatus", price: M("1800.00"), seo: { metaTitle: "Amatus watch: configure your own", metaDescription: "Choose the dial, case, bezel and strap of your Amatus watch, and add an engraving.", canonicalUrl: "/watches/amatus", ogImage: null, keywords: ["amatus", "custom watch"] }, details: { shortDescription: null, description: null, specs: { movement: null, diameterMm: null, waterResistance: null } }, leadTimes: { standardWeeks: 4, engravedWeeks: 6 }, steps: [{ partType: "dial", label: "Dial", groupBy: "colour", sortOrder: 1, options: [{ key: "apex-dial.blue-steel", label: "Blue dial, steel indexes", displayName: "Blue dial steel single", partName: "Apex Dial", attributes: { colour: "blue", indexes: "steel" }, swatchUrl: null, sortOrder: 7 }, "…9 more"] }, { partType: "case", label: "Case", groupBy: null, sortOrder: 2, options: ["…2"] }, { partType: "bezel", label: "Bezel", options: ["…4"] }, { partType: "strap", label: "Bracelet / strap & clasp", options: ["…7"] }], engraving: { surcharge: M("0.00"), fonts: [{ code: "font-1", label: "Font 1" }, { code: "font-2", label: "Font 2" }], locations: [{ code: "dial", label: "Dial", maxChars: 10, fonts: ["font-1", "font-2"], defaultFont: "font-1" }, { code: "back", label: "Back", maxChars: 16, fonts: ["font-1"], defaultFont: "font-1" }, { code: "side", label: "Side (plaque)", maxChars: 20, fonts: ["font-1"], defaultFont: "font-1" }] }, defaultVariant: { sku: "AMT-MS-CS-BKS-BAR", price: M("1800.00"), media: { front: "/renders/amatus/AMT-MS-CS-BKS-BAR/front.webp", side: "…", back: "…" } } } })],
+  ["S5 one pick", "GET /api/v1/products/amatus/configurator?case=modus-case.matte-yg-pvd\n\n" + env({ data: { steps: [{ partType: "dial", selected: null, available: ["apex-dial.black-yg-pvd", "apex-dial.blue-yg-pvd", "apex-dial.gold-yg-pvd", "apex-dial.off-white-yg-pvd", "apex-dial.steel-yg-pvd"] }, { partType: "case", selected: "modus-case.matte-yg-pvd", available: ["modus-case.matte-steel", "modus-case.matte-yg-pvd"] }, { partType: "bezel", selected: null, available: ["chamfered-bezel.chamfered-yg-pvd", "fluted-bezel.fluted-yg-pvd"] }, { partType: "strap", selected: null, available: ["leather-strap.brown-gold-buckle", "leather-strap.black-gold-buckle"] }], complete: false, matchingBuilds: 20, variant: null } })],
+  ["S5 complete", "GET /api/v1/products/amatus/configurator?case=modus-case.matte-steel&bezel=fluted-bezel.fluted-steel&dial=apex-dial.blue-steel&strap=metal-bar-bracelet.steel-polished-steel-bars\n\n" + env({ data: { steps: ["…each with selected and available"], complete: true, matchingBuilds: 1, variant: { sku: "AMT-MS-FS-BLS-BAR", price: M("1800.00"), media: { front: "/renders/amatus/AMT-MS-FS-BLS-BAR/front.webp", side: "/renders/amatus/AMT-MS-FS-BLS-BAR/side.webp", back: "/renders/amatus/AMT-MS-FS-BLS-BAR/back.webp" }, leadTimeWeeks: 4 } } })],
+  ["S7 quote", "POST /api/v1/products/amatus/quote\n" + env({ sku: "AMT-MS-FS-BLS-BAR", engravings: [{ location: "dial", font: "font-2", text: "AMATUS" }, { location: "back", text: "For J, 2026" }] }) + "\n\n200\n" + env({ data: { sku: "AMT-MS-FS-BLS-BAR", lines: [{ label: "Watch", amount: "1800.00" }, { label: "Engraving", amount: "0.00" }], total: M("1800.00"), leadTimeWeeks: 6, engravings: [{ location: "dial", font: "font-2", text: "AMATUS" }, { location: "back", font: "font-1", text: "For J, 2026" }] } })],
+  ["S7 invalid", "POST /api/v1/products/amatus/quote\n" + env({ sku: "AMT-MS-FS-BLS-BAR", engravings: [{ location: "back", font: "font-2", text: "Happy anniversary J" }] }) + "\n\n422\n" + env({ success: false, error: { code: "ENGRAVING_INVALID", message: "Engraving does not meet the rules for this watch", details: [{ location: "back", reason: "FONT_NOT_ALLOWED", allowed: ["font-1"] }, { location: "back", reason: "TEXT_TOO_LONG", maxChars: 16, length: 19 }] }, correlationId: "…", timestamp: "…", path: "/api/v1/products/amatus/quote" })],
+  ["Admin variant", "POST /api/v1/admin/products/1/variants\n" + env({ sku: "AMT-MS-FS-BLS-BAR", selection: sel, price: null, isDefault: false, isFeatured: true, plpRank: 1, cardTitle: "AMATUS AB376", media: { front: "/renders/amatus/AMT-MS-FS-BLS-BAR/front.webp", side: "…", back: "…" }, source: { sheet: "Visual - steel case", column: "AP" } }) + "\n\n201\n" + env({ data: { id: 37, productId: 1, sku: "AMT-MS-FS-BLS-BAR", selection: sel, combinationKey: "1:1|2:5|3:13|4:17", status: "active", price: null, isDefault: false, isFeatured: true, plpRank: 1, cardTitle: "AMATUS AB376", createdAt: "2026-12-14T10:00:00Z", updatedAt: "2026-12-14T10:00:00Z" } })],
+  ["Admin in use", "DELETE /api/v1/admin/parts/4/values/13\n\n409\n" + env({ success: false, error: { code: "REFERENCE_IN_USE", message: "This option is used by 8 builds", details: { usedBy: ["AMT-MS-CS-BLS-BAR", "AMT-MS-CS-BLS-RVS", "…"], total: 8 } }, correlationId: "…", timestamp: "…", path: "/api/v1/admin/parts/4/values/13" })],
+];
+const tabs = document.getElementById("tabs"), pre = document.getElementById("json");
+let cur = 0;
+const show = i => { cur = i; tabs.querySelectorAll("button").forEach((b, j) => b.setAttribute("aria-selected", j === i)); pre.textContent = EX[i][1]; };
+tabs.innerHTML = EX.map(e => `<button type="button" role="tab">${esc(e[0])}</button>`).join("");
+tabs.querySelectorAll("button").forEach((b, i) => b.addEventListener("click", () => show(i)));
+document.getElementById("copy").addEventListener("click", async e => {
+  try { await navigator.clipboard.writeText(EX[cur][1]); e.target.textContent = "Copied"; }
+  catch (_) { e.target.textContent = "Select and copy"; }
+  setTimeout(() => e.target.textContent = "Copy", 1600);
+});
+show(0);
+
+const ERR = [
+  ["400", "VALIDATION_FAILED", "DTO validation; details list field and message"],
+  ["404", "NOT_FOUND", "Unknown id, slug or SKU, or not active on the storefront"],
+  ["409", "DUPLICATE_VALUE", "Code, slug, SKU or the same combination twice"],
+  ["409", "REFERENCE_IN_USE", "Delete or step removal while builds use it; first 20 users + total"],
+  ["409", "CONCURRENT_UPDATE", "updatedAt differs from the stored row"],
+  ["409", "PRODUCT_NOT_PUBLISHABLE", "Publish preconditions; details list what is missing"],
+  ["409", "PRODUCT_ACTIVE", "Delete of an active product"],
+  ["409", "STEP_ADD_WITH_VARIANTS", "Adding a step to a product that has builds"],
+  ["422", "REFERENCE_NOT_FOUND", "Foreign key to a missing row"],
+  ["422", "INVALID_SELECTION", "Unknown option key, wrong part type, or a step the product does not offer"],
+  ["422", "INCOMPLETE_VARIANT", "Admin variant without an option for every step"],
+  ["422", "ENGRAVING_INVALID", "Per location: TEXT_TOO_LONG, FONT_NOT_ALLOWED, CHARSET, UNKNOWN_LOCATION, DUPLICATE_LOCATION"],
+  ["422", "CONSTRAINT_VIOLATION", "A CHECK the DTO did not catch"],
+  ["500", "INTERNAL_ERROR", "Anything else; message hidden, correlation id logged"],
+];
+document.getElementById("err-rows").innerHTML = ERR.map(([h, c, w]) => `<tr><td class="c">${h}</td><td>${code(c)}</td><td>${esc(w)}</td></tr>`).join("");
+
+const CH = [
+  ["One configurator call returns the options left and the build", "Separate options and resolve endpoints", "One round trip per pick; the response holds everything the page redraws."],
+  ["GET with one parameter per step", "POST with a selection body", "CDN-cacheable and shareable as a URL; at most 90 combinations per product."],
+  ["Option keys partCode.valueCode", "Integer ids", "Stable across environments, readable in URLs and analytics; ids stay internal (ADR-009)."],
+  ["Money as a decimal string with currency", "A JSON number", "No float rounding; ready for a second currency."],
+  ["Page numbers", "Cursors", "1,000 products; the listing shows page numbers."],
+  ["Quote computed, not stored", "Saved configurations", "There is no cart in the MVP; saving a design comes with the cart."],
+  ["Filter allow-list by partType.attribute", "Fixed dialColour-style parameters", "A new filter is configuration, not code."],
+  ["updatedAt check for concurrent edits", "A version column", "No schema change; the same 409 a version column would give."],
+];
+document.getElementById("ch-rows").innerHTML = CH.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("");
+
+const PROOF = [["236 → 38 ms", "combined filters, blue dial + gold case (worst run)"], ["1,160 → 107 ms", "counts for one filter (worst run)"], ["21–35 ms", "rebuild one product after an edit"], ["~13 rows", "per product, about 13,000 in all"], ["0", "builds with a steel-index dial on the gold case, so a combined filter never invents one"], ["identical", "rows and counts, old query against new"]];
+document.getElementById("proof-list").innerHTML = PROOF.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+}
+</script>
+</body>
+</html>

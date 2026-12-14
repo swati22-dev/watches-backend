@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watches backend schema review</title>
+<meta name="claude:search" content="A Phase 2 database design review for a watch configurator catalogue: a zoomable UML class diagram of eight PostgreSQL tables with keys, composite foreign keys and multiplicities, the jsonb shapes, the changes from a baseline schema with their trade-offs, integrity tests, measured query timings, the PLP and PDP queries and the full DDL. A black-white-red technical reference, like a database design document.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an exact engineering reference for an approval decision, calm.
+   IDEA the companion sheet to the baseline schema: same timetable grid, now with the joins drawn in.
+   PICTURE the full UML class diagram, zoomable; tables black, enums outlined, keys in signal red.
+   COLOUR white, black, signal red #e4002b; night #0e0e0e with #ff4d64.
+   TYPE Archivo wide for headings and text, JetBrains Mono for attributes and SQL.
+   LAYOUT thick top rule, finding as title with key figures right; diagram first; then shapes, changes, proof, queries, DDL. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#5f5f5f,#a3a3a3);--rule:light-dark(#d9d9d9,#2c2c2c);--soft:light-dark(#f4f4f4,#181818);--red:light-dark(#e4002b,#ff4d64);--redt:light-dark(#fde6ea,#3a1219)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1400px;margin:0 auto}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(30px,4.2vw,48px)}
+h2{font-size:26px;margin-bottom:6px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}
+code{overflow-wrap:anywhere}
+.sub{color:var(--mut);margin:0 0 18px;max-width:75ch}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+header{border-top:8px solid var(--ink)}
+.hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:end}
+.lede{max-width:72ch;margin:14px 0 0;color:var(--mut)}
+.status{display:inline-block;margin-bottom:14px;font-size:13px;font-weight:700;border:1.5px solid var(--red);color:var(--red);padding:2px 10px}
+.stats{display:grid;grid-template-columns:repeat(3,auto);gap:14px 28px}
+.stat b{display:block;font-size:40px;font-stretch:112%;font-weight:800;line-height:1;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mut)}
+.scroll{display:flex;gap:6px;overflow-x:auto;padding:12px max(5vw,16px);border-block:1.5px solid var(--ink);max-width:none;background:var(--bg)}
+.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;padding:8px 12px;border:1.5px solid transparent}
+.scroll a:hover{border-color:var(--ink)}
+@media(min-width:900px){.scroll{position:sticky;top:0;z-index:5}}
+@media(max-width:760px){.hd{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat b{font-size:30px}}
+section{border-top:2px solid var(--ink)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.tools button,.tabs button,.copy{font:600 14px Archivo,sans-serif;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.tools button[aria-pressed=true],.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.zl{font-size:13px;color:var(--mut);margin-left:6px}
+.view{overflow:auto;border:1.5px solid var(--ink);max-height:84vh;cursor:grab;background:var(--bg)}
+.view.drag{cursor:grabbing}
+.view svg{display:block}
+#uml text{font-family:"JetBrains Mono",ui-monospace,monospace;fill:var(--ink)}
+#uml .bx{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
+#uml .bx.tb{stroke-width:2.5}
+#uml .bx.en{stroke-dasharray:6 4}
+#uml .hd.table{fill:var(--ink)}
+#uml .hd.enum{fill:var(--soft)}
+#uml .sep{stroke:var(--ink);stroke-width:1}
+#uml .st{font-size:11px;fill:var(--mut)}
+#uml .st.sti{fill:var(--bg);opacity:.75}
+#uml .nm{font-size:15px;font-weight:700}
+#uml .nmt{fill:var(--bg);font-size:16px}
+#uml .at{font-size:12px}
+#uml .at.key{fill:var(--red);font-weight:600}
+#uml .at.j{font-weight:700}
+#uml .cn{font-size:11px;fill:var(--mut)}
+#uml .ln{fill:none;stroke:var(--ink);stroke-width:1.4}
+#uml .mk{fill:var(--ink)}
+#uml .mko{fill:none;stroke:var(--ink);stroke-width:1.4}
+#uml .ml{font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+#uml .rl{font-size:11.5px;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+#uml .cl:hover .bx{stroke:var(--red)}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 24px;margin-top:14px;font-size:13px;color:var(--mut)}
+.key div{display:flex;gap:10px;align-items:center}
+.key svg{flex:none;color:var(--ink)}
+.shapes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.js{border:1.5px solid var(--ink);display:flex;flex-direction:column}
+.jh{background:var(--soft);padding:8px 12px;border-bottom:1px solid var(--ink);text-align:center}
+.jh small{display:block;font:12px "JetBrains Mono",monospace;color:var(--mut)}
+.jh b{font-stretch:112%}
+.js ul{list-style:none;margin:0;padding:8px 12px;font:12.5px/1.7 "JetBrains Mono",monospace}
+.js p{margin:auto 0 0;padding:6px 12px 10px;font-size:13px;color:var(--mut);border-top:1px solid var(--rule)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600;border-bottom:1.5px solid var(--ink)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dec td:nth-child(3){color:var(--red);font-weight:600}
+.kept{margin:22px 0 0;padding-left:1.2em;max-width:85ch}
+.kept li{margin-bottom:8px}
+h3{font-size:17px;font-stretch:112%;margin:30px 0 4px}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:36px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.bars{display:grid;gap:12px;margin-top:8px}
+.bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:12px;align-items:center;font-size:14px}
+.bar i{display:block;height:22px;background:var(--red)}
+.bar i.q{background:var(--ink)}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+.note{font-size:13px;color:var(--mut);margin-top:12px;max-width:70ch}
+.ok{color:var(--red);font-weight:700;white-space:nowrap}
+.tabs{display:flex;flex-wrap:wrap;border-bottom:1.5px solid var(--ink)}
+.tabs button{border-bottom:0;margin-right:-1.5px}
+.code{position:relative}
+.code pre{margin:0;background:var(--soft);padding:18px;max-height:560px;overflow:auto;line-height:1.5}
+.copy{position:absolute;top:10px;right:10px;min-height:36px;padding:0 12px}
+footer{border-top:1px solid var(--rule);color:var(--mut);font-size:13px}
+footer a{color:inherit}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:12px}.bar{grid-template-columns:minmax(0,1fr) 5em}.bar i{grid-column:1/-1;grid-row:2}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="hd">
+    <div>
+      <span class="status">Phase 2 · approved 14 Dec 2026 · integer keys</span>
+      <h1>Eight tables with integer keys, and the database itself refuses an invalid watch build</h1>
+      <p class="lede">The baseline's products → variants → parts idea stays. The links between them move out of jsonb into real tables, so every variant's dial, case, bezel and strap is checked by a foreign key. Content that is read whole, such as SEO, specs, media and engraving rules, stays in jsonb.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>8</b><span>tables</span></div>
+      <div class="stat"><b>2</b><span>enums</span></div>
+      <div class="stat"><b>8/8</b><span>bad writes refused</span></div>
+      <div class="stat"><b>90k</b><span>variants tested</span></div>
+      <div class="stat"><b>&lt;10 ms</b><span>PLP and PDP reads</span></div>
+      <div class="stat"><b>0</b><span>triggers</span></div>
+    </div>
+  </div>
+</header>
+<nav class="scroll" aria-label="Sections"><a href="#diagram">UML diagram</a><a href="#shapes">jsonb shapes</a><a href="#changes">Changes and trade-offs</a><a href="#proof">Integrity and speed</a><a href="#reads">How pages read it</a><a href="#assume">Assumptions</a><a href="#ddl">DDL</a></nav>
+
+<section class="band" id="diagram" aria-labelledby="dgH">
+  <h2 id="dgH">UML class diagram</h2>
+  <p class="sub"><code>variant_parts</code> in the middle is the key: one row per step per variant, pinned by three composite foreign keys to the variant, the product's steps and the option. Drag to pan; zoom with the buttons.</p>
+  <div class="tools" role="group" aria-label="Zoom">
+    <button type="button" id="zFit" aria-pressed="false">Fit width</button>
+    <button type="button" id="zOut" aria-label="Zoom out">−</button>
+    <button type="button" id="z100" aria-pressed="true">100%</button>
+    <button type="button" id="zIn" aria-label="Zoom in">+</button>
+    <span class="zl" id="zl">100%</span>
+  </div>
+  <figure style="margin:0">
+    <div class="view" id="view" tabindex="0" aria-label="UML diagram, scrollable">%%SVG%%</div>
+    <figcaption class="key">
+      <div><svg width="64" height="14" aria-hidden="true"><path d="M2 7L9 3L16 7L9 11z" fill="currentColor"/><path d="M16 7H62" stroke="currentColor" stroke-width="1.4"/></svg>composition: owner on the diamond side, children deleted with it</div>
+      <div><svg width="64" height="14" aria-hidden="true"><path d="M2 7H60" stroke="currentColor" stroke-width="1.4"/><path d="M54 3L61 7L54 11" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>foreign key; arrow points at the referenced table, delete refused while in use</div>
+      <div><b style="color:var(--red);font:600 12px JetBrains Mono,monospace">{PK} {FK} {UQ}</b>keys · <b class="mono">/name</b> derived, kept by the service · <b class="mono">jsonb</b> in bold</div>
+      <div><svg width="64" height="14" aria-hidden="true"><rect x="2" y="2" width="60" height="10" fill="none" stroke="currentColor" stroke-dasharray="6 4"/></svg>enumeration type</div>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="band" id="shapes" aria-labelledby="shH">
+  <h2 id="shH">What sits inside the jsonb columns</h2>
+  <p class="sub">Each shape is validated by a DTO on write; the database checks that the column holds an object. These are never joined or filtered on, except <code>ValueAttributes</code>, which has a GIN index.</p>
+  <div class="shapes">%%SHAPES%%</div>
+</section>
+
+<section class="band" id="changes" aria-labelledby="chH">
+  <h2 id="chH">Ten changes from the baseline, each with its cost</h2>
+  <p class="sub">Compared with the <a href="https://claude.ai/artifact/JtQws7TQxQW839RAHoYdCG" style="color:inherit">Amatus product and variant schema</a>. The red column is the proposal.</p>
+  <div class="tw"><table class="stack dec">
+    <thead><tr><th>Decision</th><th>Baseline</th><th>Proposed</th><th>Why</th><th>Cost</th></tr></thead>
+    <tbody>%%DEC%%</tbody>
+  </table></div>
+  <h3>Kept from the baseline</h3>
+  <ul class="kept">%%KEPT%%</ul>
+</section>
+
+<section class="band" id="proof" aria-labelledby="prH">
+  <h2 id="prH">Every bad write tried was refused, and reads stay under 10 ms at 1,000 products</h2>
+  <p class="sub">The DDL below was run on PGlite (PostgreSQL in WebAssembly) on a laptop, seeded with Amatus from the matrix rules (90 builds), then grown to 1,000 products.</p>
+  <div class="two">
+    <div>
+      <h3 style="margin-top:0">Writes the database refuses</h3>
+      <div class="tw"><table class="stack">
+        <thead><tr><th>Attempt</th><th>Refused by</th></tr></thead>
+        <tbody>%%CHECKS%%</tbody>
+      </table></div>
+      <p class="note">Also checked: deleting a product removes its steps, variants and variant parts in one statement.</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Rows at the target scale</h3>
+      <div class="bars" id="rows"></div>
+      <h3>Measured read time</h3>
+      <div class="bars" id="times"></div>
+      <p class="note">Worst values of the latest run (integer keys); earlier runs ranged from 1.5 to 5 ms. WebAssembly is slower than a real server, so treat these as upper bounds. The target from Phase 1 is 150 ms for the listing and 100 ms for the product page.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="reads" aria-labelledby="rdH">
+  <h2 id="rdH">How the listing and product pages read it</h2>
+  <p class="sub">The listing reads <code>products</code> and filters through <code>variant_parts</code>. The product page loads one product's 90 builds once; the service works out the choices left and resolves the build through the unique <code>combination_key</code>.</p>
+  <div class="tabs" role="tablist" id="qtabs"></div>
+  <div class="code"><button class="copy" type="button" id="qcopy">Copy</button><pre id="sql" tabindex="0"></pre></div>
+</section>
+
+<section class="band" id="assume" aria-labelledby="asH">
+  <h2 id="asH">Assumptions taken for the Phase 1 open questions</h2>
+  <p class="sub">Phase 1 was approved without answers to these, so the schema uses the proposed defaults. Each can change before migrations are written.</p>
+  <div class="tw"><table class="stack">
+    <thead><tr><th>Question</th><th>Assumed</th></tr></thead>
+    <tbody>%%ASSUME%%</tbody>
+  </table></div>
+</section>
+
+<section class="band" id="ddl" aria-labelledby="ddH">
+  <h2 id="ddH">DDL: this becomes the first TypeORM migration</h2>
+  <p class="sub">PostgreSQL 16. Kept in the repo as <code>.claude/context/db/schema.sql</code>; approved; it becomes the first migration in Phase 4.</p>
+  <div class="code"><button class="copy" type="button" id="dcopy">Copy</button><pre id="ddlp" tabindex="0">%%DDL%%</pre></div>
+</section>
+
+<footer class="band">watches-backend · Phase 2 of 6 · Sources: <a href="https://claude.ai/artifact/JtQws7TQxQW839RAHoYdCG">baseline schema</a>, <a href="https://claude.ai/artifact/799AGtz3wzg3nxE2HCKLGF">screen flow</a>, Configuration_Matrix.xlsx via the baseline.</footer>
+
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const Q = %%QUERIES%%;
+
+// zoom + pan
+const view = document.getElementById("view"), svg = document.getElementById("uml");
+const W = %%W%%, H = %%H%%;
+let z = 1, fit = false;
+const zl = document.getElementById("zl"), bFit = document.getElementById("zFit"), b100 = document.getElementById("z100");
+function apply() {
+  if (fit) z = Math.max(0.25, (view.clientWidth - 4) / W);
+  svg.setAttribute("width", Math.round(W * z)); svg.setAttribute("height", Math.round(H * z));
+  zl.textContent = Math.round(z * 100) + "%";
+  bFit.setAttribute("aria-pressed", fit); b100.setAttribute("aria-pressed", !fit && Math.abs(z - 1) < 0.01);
+}
+bFit.addEventListener("click", () => { fit = true; apply(); });
+b100.addEventListener("click", () => { fit = false; z = 1; apply(); });
+document.getElementById("zIn").addEventListener("click", () => { fit = false; z = Math.min(2, z * 1.2); apply(); });
+document.getElementById("zOut").addEventListener("click", () => { fit = false; z = Math.max(0.25, z / 1.2); apply(); });
+const vro = new ResizeObserver(() => { if (fit) apply(); }); vro.observe(view);
+let drag = null;
+view.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") return; drag = {x: e.clientX, y: e.clientY, l: view.scrollLeft, t: view.scrollTop}; view.classList.add("drag"); });
+window.addEventListener("pointermove", e => { if (!drag) return; view.scrollLeft = drag.l - (e.clientX - drag.x); view.scrollTop = drag.t - (e.clientY - drag.y); });
+window.addEventListener("pointerup", () => { drag = null; view.classList.remove("drag"); });
+if (view.clientWidth < 700) fit = true;
+apply();
+
+// bars
+const bars = (id, rows, max, cls, fmt) => document.getElementById(id).innerHTML = rows.map(([l, v]) =>
+  `<div class="bar"><span>${esc(l)}</span><i class="${cls}" style="width:${Math.max(1, v / max * 100)}%"></i><span>${esc(fmt(v))}</span></div>`).join("");
+bars("rows", [["products", 1000], ["variants", 90000], ["variant_parts", 360000], ["part_values", 23]], 360000, "q", v => v.toLocaleString("en-GB"));
+bars("times", [["PLP, filtered, 24 rows", 9.2], ["PDP, 90 builds", 7.6], ["Resolve one build", 2.4]], 10, "", v => v.toFixed(1) + " ms");
+
+// query tabs
+function tabs(hostId, items, preId, btnId) {
+  const host = document.getElementById(hostId), out = document.getElementById(preId);
+  let cur = 0;
+  const show = i => { cur = i; host.querySelectorAll("button").forEach((b, j) => b.setAttribute("aria-selected", j === i)); out.textContent = items[i][1]; };
+  host.innerHTML = items.map(it => `<button type="button" role="tab">${esc(it[0])}</button>`).join("");
+  host.querySelectorAll("button").forEach((b, i) => b.addEventListener("click", () => show(i)));
+  copyBtn(btnId, () => items[cur][1]);
+  show(0);
+}
+function copyBtn(id, get) {
+  document.getElementById(id).addEventListener("click", async e => {
+    try { await navigator.clipboard.writeText(get()); e.target.textContent = "Copied"; }
+    catch (_) { e.target.textContent = "Select and copy"; }
+    setTimeout(() => e.target.textContent = "Copy", 1600);
+  });
+}
+tabs("qtabs", Q, "sql", "qcopy");
+copyBtn("dcopy", () => document.getElementById("ddlp").textContent);
+}
+</script>
+</body>
+</html>

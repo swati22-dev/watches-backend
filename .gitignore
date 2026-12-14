@@ -1,0 +1,25 @@
+# build & deps
+/dist
+/node_modules
+/coverage
+*.tsbuildinfo
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE
+/.idea
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Claude: the project docs, decisions and artifacts in .claude/ ARE committed; only personal settings are not
+.claude/settings.local.json
+CLAUDE.local.md
