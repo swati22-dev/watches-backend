@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';
@@ -11,7 +12,12 @@ export function configureApp(
   app: NestExpressApplication,
   cfg: AppConfig,
 ): void {
-  app.use(helmet());
+  // no TLS in front of the app yet, so plain-http asset requests are not upgraded (would break /admin on a LAN address)
+  app.use(
+    helmet({
+      contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+    }),
+  );
   app.use(compression());
   app.set('etag', 'weak'); // storefront GETs answer If-None-Match with 304 (api-design.md §1)
   app.useBodyParser('json', { limit: cfg.bodyLimit });
@@ -32,5 +38,9 @@ export function configureApp(
       exceptionFactory: validationExceptionFactory,
     }),
   );
+  // admin screen: static pages in <repo>/admin (same folder from src/ and from dist/), calling /api/v1/admin
+  app.useStaticAssets(ADMIN_DIR, { prefix: '/admin', index: 'index.html' });
   app.enableShutdownHooks();
 }
+
+export const ADMIN_DIR = fileURLToPath(new URL('../admin', import.meta.url));

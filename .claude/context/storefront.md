@@ -11,6 +11,7 @@ Spec: `api-design.md` §2. Code: `src/modules/catalog/storefront/`. Swagger: `/a
 | `configurator.ts` | S5 logic: available options per step, matching builds, resolved build |
 | `engraving.ts` | S7 engraving rules |
 | `money.ts` | Decimal-string money; exact addition in integer cents |
+| `designs.controller.ts`, `designs.service.ts` | S8–S9 saved designs (share links), plain SQL through `SqlDb`; table `designs` (migration `1797316800000-CreateDesigns`) |
 | `storefront-cache.interceptor.ts` | `Cache-Control` and a weak ETag over the payload; Express answers 304 |
 
 ## Behaviour worth knowing (ADR-017)
@@ -38,7 +39,9 @@ Spec: `api-design.md` §2. Code: `src/modules/catalog/storefront/`. Swagger: `/a
 - `*.spec.ts` (unit, no server):
   - Money, query parsing, configurator (on the real Amatus matrix) and engraving.
   - `storefront.service.spec.ts` runs every SQL query on PGlite with the migration and the seed.
+  - `designs.service.spec.ts`: save and read back, engraving refused, wrong product, inactive build, deleted build.
 - `test/storefront.e2e-spec.ts`: every endpoint over HTTP against the `.env` database. Covers envelope, headers, 304, 400/404/422 bodies. Needs `npm run seed:amatus`. It marks one build featured during the run and resets it afterwards.
+- `test/designs.e2e-spec.ts`: S8–S9 over HTTP; deletes the designs it makes. Needs Amatus active.
 
 ## Measured (local Postgres, Amatus only, warm)
 S1 with a filter about 29 ms, S4 about 26 ms, S5 about 16 ms end-to-end over HTTP. Scale timings for 1,000 products are a Phase 6 task.

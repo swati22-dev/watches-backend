@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Watches backend schema review</title>
-<meta name="claude:search" content="A Phase 2 database design review for a watch configurator catalogue: a zoomable UML class diagram of eight PostgreSQL tables with keys, composite foreign keys and multiplicities, the jsonb shapes, the changes from a baseline schema with their trade-offs, integrity tests, measured query timings, the PLP and PDP queries and the full DDL. A black-white-red technical reference, like a database design document.">
+<meta name="claude:search" content="A Phase 2 database design review for a watch configurator catalogue: a zoomable UML class diagram of eight PostgreSQL tables with keys, composite foreign keys and multiplicities, two later amendments (listing filter sets and saved share-link designs), the jsonb shapes, the changes from a baseline schema with their trade-offs, integrity tests, measured query timings, the PLP and PDP queries and the full DDL. A black-white-red technical reference, like a database design document.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -30,6 +30,7 @@ code{overflow-wrap:anywhere}
 header{border-top:8px solid var(--ink)}
 .hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:end}
 .lede{max-width:72ch;margin:14px 0 0;color:var(--mut)}
+.status a{color:inherit}
 .status{display:inline-block;margin-bottom:14px;font-size:13px;font-weight:700;border:1.5px solid var(--red);color:var(--red);padding:2px 10px}
 .stats{display:grid;grid-template-columns:repeat(3,auto);gap:14px 28px}
 .stat b{display:block;font-size:40px;font-stretch:112%;font-weight:800;line-height:1;white-space:nowrap}
@@ -47,27 +48,27 @@ section{border-top:2px solid var(--ink)}
 .view{overflow:auto;border:1.5px solid var(--ink);max-height:84vh;cursor:grab;background:var(--bg)}
 .view.drag{cursor:grabbing}
 .view svg{display:block}
-#uml text{font-family:"JetBrains Mono",ui-monospace,monospace;fill:var(--ink)}
-#uml .bx{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
-#uml .bx.tb{stroke-width:2.5}
-#uml .bx.en{stroke-dasharray:6 4}
-#uml .hd.table{fill:var(--ink)}
-#uml .hd.enum{fill:var(--soft)}
-#uml .sep{stroke:var(--ink);stroke-width:1}
-#uml .st{font-size:11px;fill:var(--mut)}
-#uml .st.sti{fill:var(--bg);opacity:.75}
-#uml .nm{font-size:15px;font-weight:700}
-#uml .nmt{fill:var(--bg);font-size:16px}
-#uml .at{font-size:12px}
-#uml .at.key{fill:var(--red);font-weight:600}
-#uml .at.j{font-weight:700}
-#uml .cn{font-size:11px;fill:var(--mut)}
-#uml .ln{fill:none;stroke:var(--ink);stroke-width:1.4}
-#uml .mk{fill:var(--ink)}
-#uml .mko{fill:none;stroke:var(--ink);stroke-width:1.4}
-#uml .ml{font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
-#uml .rl{font-size:11.5px;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
-#uml .cl:hover .bx{stroke:var(--red)}
+.uml text{font-family:"JetBrains Mono",ui-monospace,monospace;fill:var(--ink)}
+.uml .bx{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
+.uml .bx.tb{stroke-width:2.5}
+.uml .bx.en{stroke-dasharray:6 4}
+.uml .hd.table{fill:var(--ink)}
+.uml .hd.enum{fill:var(--soft)}
+.uml .sep{stroke:var(--ink);stroke-width:1}
+.uml .st{font-size:11px;fill:var(--mut)}
+.uml .st.sti{fill:var(--bg);opacity:.75}
+.uml .nm{font-size:15px;font-weight:700}
+.uml .nmt{fill:var(--bg);font-size:16px}
+.uml .at{font-size:12px}
+.uml .at.key{fill:var(--red);font-weight:600}
+.uml .at.j{font-weight:700}
+.uml .cn{font-size:11px;fill:var(--mut)}
+.uml .ln{fill:none;stroke:var(--ink);stroke-width:1.4}
+.uml .mk{fill:var(--ink)}
+.uml .mko{fill:none;stroke:var(--ink);stroke-width:1.4}
+.uml .ml{font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.uml .rl{font-size:11.5px;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.uml .cl:hover .bx{stroke:var(--red)}
 .key{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 24px;margin-top:14px;font-size:13px;color:var(--mut)}
 .key div{display:flex;gap:10px;align-items:center}
 .key svg{flex:none;color:var(--ink)}
@@ -111,7 +112,7 @@ footer a{color:inherit}
 <header class="band">
   <div class="hd">
     <div>
-      <span class="status">Phase 2 · approved 14 Dec 2026 · integer keys</span>
+      <span class="status">Phase 2 · approved 14 Dec 2026 · integer keys · <a href="#amend">2 amendments since</a></span>
       <h1>Eight tables with integer keys, and the database itself refuses an invalid watch build</h1>
       <p class="lede">The baseline's products → variants → parts idea stays. The links between them move out of jsonb into real tables, so every variant's dial, case, bezel and strap is checked by a foreign key. Content that is read whole, such as SEO, specs, media and engraving rules, stays in jsonb.</p>
     </div>
@@ -125,7 +126,7 @@ footer a{color:inherit}
     </div>
   </div>
 </header>
-<nav class="scroll" aria-label="Sections"><a href="#diagram">UML diagram</a><a href="#shapes">jsonb shapes</a><a href="#changes">Changes and trade-offs</a><a href="#proof">Integrity and speed</a><a href="#reads">How pages read it</a><a href="#assume">Assumptions</a><a href="#ddl">DDL</a></nav>
+<nav class="scroll" aria-label="Sections"><a href="#diagram">UML diagram</a><a href="#amend">Amendments</a><a href="#shapes">jsonb shapes</a><a href="#changes">Changes and trade-offs</a><a href="#proof">Integrity and speed</a><a href="#reads">How pages read it</a><a href="#assume">Assumptions</a><a href="#ddl">DDL</a></nav>
 
 <section class="band" id="diagram" aria-labelledby="dgH">
   <h2 id="dgH">UML class diagram</h2>
@@ -146,6 +147,16 @@ footer a{color:inherit}
       <div><svg width="64" height="14" aria-hidden="true"><rect x="2" y="2" width="60" height="10" fill="none" stroke="currentColor" stroke-dasharray="6 4"/></svg>enumeration type</div>
     </figcaption>
   </figure>
+</section>
+
+<section class="band" id="amend" aria-labelledby="amH">
+  <h2 id="amH">Two tables added since approval; the approved design above is unchanged</h2>
+  <p class="sub">Each is its own amendment with an ADR and a migration, and appears in the DDL below. A1 was approved with Phase 3. A2 was built on 15 Dec 2026 and is approved together with Phase 5.</p>
+  <figure style="margin:0"><div class="view" tabindex="0" aria-label="Amendments diagram, scrollable">%%ASVG%%</div></figure>
+  <table class="stack">
+    <thead><tr><th>#</th><th>Table</th><th>Where</th><th>Status</th><th>What and why</th></tr></thead>
+    <tbody>%%AMEND%%</tbody>
+  </table>
 </section>
 
 <section class="band" id="shapes" aria-labelledby="shH">
@@ -204,12 +215,12 @@ footer a{color:inherit}
 </section>
 
 <section class="band" id="ddl" aria-labelledby="ddH">
-  <h2 id="ddH">DDL: this becomes the first TypeORM migration</h2>
-  <p class="sub">PostgreSQL 16. Kept in the repo as <code>.claude/context/db/schema.sql</code>; approved; it becomes the first migration in Phase 4.</p>
+  <h2 id="ddH">DDL: the approved design plus amendments A1 and A2</h2>
+  <p class="sub">PostgreSQL 16. Kept in the repo as <code>.claude/context/db/schema.sql</code>. Migrations built from it: <code>CreateCatalog</code> (approved design + A1) and <code>CreateDesigns</code> (A2).</p>
   <div class="code"><button class="copy" type="button" id="dcopy">Copy</button><pre id="ddlp" tabindex="0">%%DDL%%</pre></div>
 </section>
 
-<footer class="band">watches-backend · Phase 2 of 6 · Sources: <a href="https://claude.ai/artifact/JtQws7TQxQW839RAHoYdCG">baseline schema</a>, <a href="https://claude.ai/artifact/799AGtz3wzg3nxE2HCKLGF">screen flow</a>, Configuration_Matrix.xlsx via the baseline.</footer>
+<footer class="band">watches-backend · Phase 2 of 6, amended 15 Dec 2026 · Sources: <a href="https://claude.ai/artifact/JtQws7TQxQW839RAHoYdCG">baseline schema</a>, <a href="https://claude.ai/artifact/799AGtz3wzg3nxE2HCKLGF">screen flow</a>, Configuration_Matrix.xlsx via the baseline.</footer>
 
 <script>
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});

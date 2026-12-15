@@ -180,3 +180,21 @@ CREATE TABLE product_facet_sets (
   CONSTRAINT product_facet_sets_json_ck  CHECK (jsonb_typeof(facets) = 'object')
 );
 CREATE INDEX product_facet_sets_gin ON product_facet_sets USING gin (facets jsonb_path_ops);
+
+-- ───────────────────────── AMENDMENT A2 (Phase 5, ADR-019) ─────────────────────────
+-- designs: saved designs, the storefront's share links (/watches/<slug>/d/<code>): one build plus its
+-- engravings, found by a short public code (8 characters, no 0/O/1/I). Immutable once written.
+-- engravings holds what the S7 rules accepted: [{ location, font, text }] (trimmed, font filled in).
+-- Deleting a build deletes its designs; the link would be dead anyway.
+CREATE TABLE designs (
+  id          integer     GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  code        text        NOT NULL,
+  variant_id  integer     NOT NULL,
+  engravings  jsonb       NOT NULL DEFAULT '[]',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT designs_variant_fk    FOREIGN KEY (variant_id) REFERENCES variants (id) ON DELETE CASCADE,
+  CONSTRAINT designs_code_uq       UNIQUE (code),
+  CONSTRAINT designs_code_ck       CHECK (code ~ '^[A-HJ-NP-Z2-9]{8}$'),
+  CONSTRAINT designs_engravings_ck CHECK (jsonb_typeof(engravings) = 'array')
+);
+CREATE INDEX designs_variant_idx ON designs (variant_id);

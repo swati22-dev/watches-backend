@@ -54,7 +54,7 @@ const tag = f => {
   return t.length ? ` {${t.join(', ')}}` : '';
 };
 function box(c) {
-  const isT = c.st === '«table»';
+  const isT = c.st.startsWith('«table»');
   let s = `<g class="cl"><rect class="bx${isT ? ' tb' : ' en'}" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`;
   s += `<rect class="hd ${isT ? 'table' : 'enum'}" x="${c.x}" y="${c.y}" width="${c.w}" height="${HD}"/>`;
   s += `<text class="st${isT ? ' sti' : ''}" x="${c.x + c.w / 2}" y="${c.y + 17}" text-anchor="middle">${esc(c.st)}</text>`;
@@ -117,6 +117,44 @@ const svg = `<svg id="uml" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" ro
 <marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L9 5L1 9" class="mko"/></marker></defs>
 <g>${edges}</g>${Object.values(C).map(box).join('')}<g>${labels}</g></svg>`;
 
+// ───────── amendments since approval (own small diagram; the approved one above is unchanged) ─────────
+const A = {
+  products: { x: 20, y: 20, st: '«table» approved', attrs: [['id', 'integer', 'pk'], ['…', 'see above']] },
+  variants: { x: 440, y: 20, st: '«table» approved', attrs: [['id', 'integer', 'pk'], ['…', 'see above']] },
+  product_facet_sets: { x: 20, y: 230, st: '«table» A1 · derived', attrs: [
+    ['product_id', 'integer', 'pk fk'], ['facets', 'jsonb', 'pk j g'], ['build_count', 'integer']],
+    foot: ['CK build_count > 0', 'CK facets is an object'] },
+  designs: { x: 440, y: 230, st: '«table» A2', attrs: [
+    ['id', 'integer', 'pk'], ['code', 'text', 'uq'], ['variant_id', 'integer', 'fk'], ['engravings', 'jsonb', 'j'], ['created_at', 'timestamptz']],
+    foot: ['CK code: 8 of A–Z 2–9 without O, I', 'CK engravings is an array'] },
+};
+for (const [k, c] of Object.entries(A)) {
+  c.k = k; c.w = BW;
+  c.h = HD + 14 + c.attrs.length * LH + (c.foot ? 12 + c.foot.length * 16 : 0);
+}
+const AE = [
+  [A.products, A.product_facet_sets, ['product_id', 'on delete cascade'], '0..*'],
+  [A.variants, A.designs, ['variant_id', 'on delete cascade'], '0..*'],
+];
+let aEdges = '', aLabels = '';
+for (const [o, c, lines, m] of AE) {
+  aEdges += `<path class="ln" d="M${MX(o)} ${B(o)} V${c.y}" marker-start="url(#dia2)"/>`;
+  aLabels += `<text class="ml" x="${MX(o) + 8}" y="${B(o) + 30}">1</text><text class="ml" x="${MX(o) + 8}" y="${c.y - 6}">${m}</text>`;
+  lines.forEach((t, i) => { aLabels += `<text class="rl" x="${MX(o) + 40}" y="${(B(o) + c.y) / 2 + i * 15}">${esc(t)}</text>`; });
+}
+const AW = 800, AH = Math.max(...Object.values(A).map(B)) + 20;
+const svgA = `<svg id="uml2" class="uml" viewBox="0 0 ${AW} ${AH}" width="${AW}" height="${AH}" role="img" aria-label="Amendments: product_facet_sets belongs to products and designs belongs to variants, each deleted with its owner.">
+<defs><marker id="dia2" viewBox="0 0 16 10" refX="1" refY="5" markerWidth="16" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 5L8 1L15 5L8 9z" class="mk"/></marker></defs>
+<g>${aEdges}</g>${Object.values(A).map(box).join('')}<g>${aLabels}</g></svg>`;
+
+const amend = [
+  ['A1', '<code>product_facet_sets</code>', 'Phase 3 · ADR-014', 'Approved with Phase 3 (14 Dec 2026)',
+   'One row per distinct combination of filter values among a product\'s active builds (about 13 per product, not 360 <code>variant_parts</code> rows). Listing filters and their counts read it: 236 → 38 ms and 1,160 → 52–107 ms at 1,000 products. Derived: only <code>refreshDerived</code> writes it, in the same transaction as the build change.'],
+  ['A2', '<code>designs</code>', 'Phase 5 · ADR-019', 'Built 15 Dec 2026 · awaiting approval with Phase 5',
+   'Saved designs: the storefront\'s share links <code>/watches/&lt;slug&gt;/d/&lt;code&gt;</code>, one build plus its engravings, found by an 8-character public code. Written once by S8, read by S9. Engravings are stored as the S7 rules accepted them. Deleting a build deletes its designs; an inactive build keeps them, shown as unavailable. Open point: how long engraving text is kept.'],
+];
+const amendHtml = amend.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+
 // ───────── jsonb shapes ─────────
 const shapes = [
   ['Seo', 'products.seo', ['meta_title : text', 'meta_description : text', 'canonical_url : text', 'og_image : url [0..1]', 'keywords : text[*]'], 'slug moved to its own column'],
@@ -127,6 +165,7 @@ const shapes = [
   ['Engraving', 'products.engraving', ['surcharge : numeric = 0', 'fonts : EngravingFont[1..*]', 'locations : EngravingLocation[1..*]'], 'null when a product has no engraving'],
   ['EngravingFont', 'engraving.fonts[]', ['code : text', 'label : text'], null],
   ['EngravingLocation', 'engraving.locations[]', ['code : text', 'label : text', 'max_chars : int', 'fonts : text[1..*]', 'default_font : text', 'charset : regex [0..1]'], 'dial 10 · back 16 · side 20'],
+  ['DesignEngraving', 'designs.engravings[] · A2', ['location : text', 'font : text', 'text : text'], 'what the S7 rules accepted: trimmed, default font filled in'],
   ['VariantMedia', 'variants.media', ['front : url', 'side : url', 'back : url', 'thumbnail : url [0..1]'], 'the three views that change with each build'],
   ['MatrixSource', 'variants.source', ['sheet : text', 'column : text'], 'where the build sits in Configuration_Matrix.xlsx'],
   ['ValueAttributes', 'part_values.attributes', ['colour : text [0..1]', 'indexes : text [0..1]', 'metal : text [0..1]', 'finish | pattern : text [0..1]', 'material : text [0..1]', 'hardware_metal : text [0..1]'], 'GIN-indexed; drives PLP filters and group_by'],
@@ -242,7 +281,9 @@ const assume = [
 ];
 
 const html = fs.readFileSync(new URL('./template.html', import.meta.url), 'utf8')
-  .replace('%%SVG%%', svg)
+  .replace('%%SVG%%', svg.replace('<svg id="uml"', '<svg id="uml" class="uml"'))
+  .replace('%%ASVG%%', svgA)
+  .replace('%%AMEND%%', amendHtml)
   .replace('%%SHAPES%%', shapeHtml)
   .replace('%%DEC%%', decHtml)
   .replace('%%KEPT%%', kept.map(k => `<li>${esc(k)}</li>`).join(''))

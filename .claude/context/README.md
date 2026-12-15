@@ -4,7 +4,8 @@ Reference material for planning and implementation. Read the file that matches t
 
 | File | What it is |
 |---|---|
-| `storefront.md` | **Phase 5**: storefront S1–S7 implementation notes, behaviour decisions (ADR-017), tests, timings |
+| `admin.md` | **Admin API + screen** (ADR-018): pages, code map, rules, tests |
+| `storefront.md` | **Phase 5**: storefront S1–S9 implementation notes (S8–S9 saved designs), behaviour decisions (ADR-017), tests, timings |
 | `setup.md` | **Phase 4**: install, env, commands, folder layout, what the unit tests prove |
 | `requirements.md` | **Phase 1 requirements** (approved 2026-12-11): scope, in/out, non-functional targets, open questions |
 | `decisions.md` | Architecture decision log (ADR-001 …). Update when a decision changes |

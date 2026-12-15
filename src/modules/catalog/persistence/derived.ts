@@ -1,10 +1,8 @@
 import { FACET_FILTERS } from '../catalog.constants.js';
 
-/** Runs one SQL statement: a pg Client, a TypeORM QueryRunner/EntityManager adapter, or PGlite in tests. */
-export type SqlRunner = (
-  sql: string,
-  params?: unknown[],
-) => Promise<{ rows: any[] }>;
+import type { SqlRunner } from '../../../database/sql-db.js';
+
+export type { SqlRunner };
 
 const KEYS = FACET_FILTERS.map((f) => f.partType);
 const ATTRS = FACET_FILTERS.map((f) => f.attribute);

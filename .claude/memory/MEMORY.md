@@ -3,4 +3,4 @@
 - [Tech decisions](watches-backend-tech-decisions.md) — NestJS + TypeORM + Postgres, integer PKs, open endpoints, no deploy target
 - [Figma screen-flow doc](figma-screen-flow-doc.md) — design reference link for PLP/PDP (Figma itself is inaccessible)
 - [Schema artifact](schema-artifact.md) — baseline schema + Phase 2 review page; Phase 2 approved 2026-12-14; Phase 3 approved 2026-12-14; Phase 4 approved; Phase 5 awaiting approval
-- [Build scope](watches-backend-scope.md) — schema + storefront API only (2026-12-14); admin API deferred
+- [Build scope](watches-backend-scope.md) — storefront S1–S7 + admin API & /admin screen (open, roles later); Phase 5 not yet approved

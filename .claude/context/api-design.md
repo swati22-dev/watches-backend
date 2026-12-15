@@ -1,6 +1,6 @@
 # watches-backend — Phase 3 API design
 
-Status: **approved 2026-12-14** (admin part deferred, ADR-015; storefront built in Phase 5, see `storefront.md`) · builds on `db/schema.sql` (Phase 2, approved) and `decisions.md`.
+Status: **approved 2026-12-14** (storefront built in Phase 5, see `storefront.md`; admin API + screen built 2026-12-15, see `admin.md`, ADR-018) · builds on `db/schema.sql` (Phase 2, approved) and `decisions.md`.
 
 ## 1. Conventions
 
@@ -17,7 +17,7 @@ Status: **approved 2026-12-14** (admin part deferred, ADR-015; storefront built 
 | Concurrency | Admin `PATCH`/`PUT` bodies carry `updatedAt` as last read; a mismatch is `409 CONCURRENT_UPDATE`. Uses the existing `updated_at` column, no schema change. |
 | Docs | OpenAPI 3 generated from the Nest decorators at `/api/docs`; `GET /health` for liveness + DB check. |
 
-## 2. Storefront endpoints (7)
+## 2. Storefront endpoints (9)
 
 | # | Method + path | Page | Purpose |
 |---|---|---|---|
@@ -28,6 +28,8 @@ Status: **approved 2026-12-14** (admin part deferred, ADR-015; storefront built 
 | S5 | `GET /api/v1/products/{slug}/configurator?dial=…&case=…` | PDP | After each pick: options still possible per step; the build once every step is picked |
 | S6 | `GET /api/v1/variants/{sku}` | PDP | One build by SKU (shared link, reload with a preselection) |
 | S7 | `POST /api/v1/products/{slug}/quote` | PDP | Total and lead time for a build plus engraving; validates the engraving |
+| S8 | `POST /api/v1/products/{slug}/designs` | PDP | Save a build plus engraving as a design (share link); returns its code (ADR-019) |
+| S9 | `GET /api/v1/designs/{code}` | Shared-design page | A saved design by its code: the build and its engraving |
 
 ### S1 · `GET /api/v1/products`
 Query: `page`, `pageSize`, `sort` = `rank` (default) · `price_asc` · `price_desc` · `newest`, `minPrice`, `maxPrice`, and filters `attr[<partType>.<attribute>]=v1,v2` from the allow-list `dial.colour`, `case.metal`, `strap.material` (extendable by config).
@@ -121,6 +123,22 @@ Errors: `422 INVALID_SELECTION` for an unknown key, a key of the wrong part type
 A missing font gets the location's `defaultFont`. Text is trimmed; empty text means no engraving at that location.
 Errors: `422 ENGRAVING_INVALID` with `details: [{ location, reason: TEXT_TOO_LONG | FONT_NOT_ALLOWED | CHARSET | UNKNOWN_LOCATION | DUPLICATE_LOCATION, … }]`; `404 NOT_FOUND` for an unknown or inactive SKU; `422 INVALID_SELECTION` if the SKU belongs to another product. The quote is computed, never stored (no cart yet).
 
+### S8 · `POST /api/v1/products/{slug}/designs` (added 2026-12-15, ADR-019)
+Same body and the same checks as S7: the build must be an active build of a visible product, and the engraving must pass the S7 rules.
+```json
+// request
+{ "sku": "AMT-MS-CS-BKS-BAR", "engravings": [ { "location": "back", "text": "J & M" } ] }
+// 201
+{ "data": { "code": "8F3K2QXA", "productSlug": "amatus", "sku": "AMT-MS-CS-BKS-BAR",
+  "engravings": [ { "location": "back", "font": "font-1", "text": "J & M" } ],
+  "available": true, "createdAt": "2026-12-15T10:21:49.005Z" } }
+```
+Errors as S7: 404 (product or build), 422 `INVALID_SELECTION`, 422 `ENGRAVING_INVALID`, 400 for a malformed body. Limited to 30 saves per minute per client. Each save gets a new code; designs never change.
+
+### S9 · `GET /api/v1/designs/{code}`
+Returns the S8 shape. `available` is false once the build is inactive: the link still opens, but that build is no longer on sale. 404 for an unknown or malformed code, and once the product is hidden or the build deleted. Cached like the other storefront GETs.
+The share URL itself (`/watches/<slug>/d/<code>`) is built by the frontend.
+
 ## 3. Admin endpoints (27)
 
 All under `/api/v1/admin`. Responses return the full resource with integer `id`, `createdAt`, `updatedAt`.
@@ -172,6 +190,7 @@ All under `/api/v1/admin`. Responses return the full resource with integer `id`,
 | 422 | `REFERENCE_NOT_FOUND` | FK to a missing row (e.g. unknown `partTypeId`) |
 | 422 | `INVALID_SELECTION` | Unknown option key, wrong part type, or step not offered by the product |
 | 422 | `INCOMPLETE_VARIANT` | Admin variant missing a step |
+| 422 | `BULK_INVALID` | Bulk build creation: nothing saved; `details: [{ index, field, reason, message }]` (added in ADR-018) |
 | 422 | `ENGRAVING_INVALID` | Quote engraving rules; per-location reasons |
 | 422 | `CONSTRAINT_VIOLATION` | CHECK violation not caught by the DTO |
 | 500 | `INTERNAL_ERROR` | Anything else; message hidden, correlation id logged |

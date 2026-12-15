@@ -70,3 +70,25 @@ Why: one way of working across the team's backends. Consequence: entity relation
 - **ETag:** hashed over the payload, not the envelope; no cache headers on POST or errors.
 
 Why: the spec left these open, and each choice keeps the storefront from offering something that cannot be bought. Consequence: Phase 6 should confirm them with the business; each is one place in `storefront.service.ts` / `storefront.repository.ts`.
+
+## ADR-018 · Admin API and a simple admin screen now in scope; still open (2026-12-15) · Accepted
+The user asked for an admin screen and APIs for products, variants and parts (supersedes the deferral in ADR-015). Built as designed in `api-design.md` §3 (27 endpoints under `/api/v1/admin`) plus a screen of plain HTML/JS in `admin/`, served by the backend at `/admin` (user's choice: no separate frontend project).
+- **Open access:** no protection for the screen or the admin API, by the user's choice; roles and permissions come later. Until then the backend must only be reachable from trusted networks. Anyone who can reach it can change or delete the catalogue.
+- **Plain SQL with transactions:** services use `SqlDb` (`src/database/sql-db.ts`): TypeORM's pool in the app, PGlite in unit tests, so every admin rule runs its real SQL without a database server.
+- **Optimistic locking:** PATCH/PUT bodies carry `updatedAt`, compared to the millisecond; a mismatch is 409 `CONCURRENT_UPDATE`.
+- **New error code `BULK_INVALID`** (422) for bulk build creation, listing each failing item by `index` with a `reason`.
+- **Derived data:** changing a value's attributes refreshes the filter sets of every product that uses it (not listed in §3, needed for ADR-014).
+- **CSP:** the helmet CSP no longer sends `upgrade-insecure-requests`, because there is no TLS in front of the app yet. Otherwise `/admin` breaks when opened over plain http on a LAN address. Restore it when HTTPS arrives.
+
+Why: catalogue data had to come from seeds until now. Consequence: Phase 6 must review the open admin surface; adding roles later means one guard on the `admin` controllers plus a login on the screen.
+
+## ADR-019 · Saved designs (share links) stored by the backend (2026-12-15) · Accepted
+The frontend's "share this design" link (`/watches/<slug>/d/<code>`) carries the build and its engraving, so the design has to be stored; until now the frontend mocked it. New table `designs` (schema amendment A2, migration `1797316800000-CreateDesigns`) and two storefront endpoints, S8 `POST /products/{slug}/designs` and S9 `GET /designs/{code}` (`api-design.md` §2).
+- **Code:** 8 random characters from A–Z and 2–9 without O and I (32⁸ ≈ 10¹²), unique, retried on a clash. A code is the only key to a design; there is no listing.
+- **Engraving:** checked with the S7 rules, stored as accepted (trimmed, default font filled in).
+- **Immutable:** each save makes a new row; nothing updates a design.
+- **Lifecycle:** deleting a build deletes its designs (`ON DELETE CASCADE`); an inactive build keeps them with `available: false`; a hidden product makes them 404.
+- **Abuse:** it is the only public write, so it is limited to 30 saves per minute per client.
+- **Shape:** our envelope and camelCase, like S1–S7. The frontend's own contract (`watches-fe/docs/API-CONTRACT.md`: `POST /designs`, snake_case, no envelope) differs, as do its catalogue paths; the frontend adapts in `src/lib/api`.
+
+Why: the user asked for the mocked share link to use the real API. Consequence: personal text (engravings) is now stored with no expiry; Phase 6 should decide retention.
